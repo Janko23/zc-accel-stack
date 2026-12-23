@@ -1,4 +1,4 @@
-/* CHUNK 1, MCU -> Linux translation*/
+/* CHUNK 1: MCU -> Linux translation */
 #include <linux/module.h>
 #include <linux/kernel.h>
 #include <linux/init.h>
@@ -27,11 +27,11 @@ static void *shm_virt_addr = NULL;
 static unsigned long shm_order = 0;
 static atomic64_t doorbell_hits = ATOMIC64_INIT(0);
 
-/* Chunk 2, open, release and Zero-Copy mmap*/
+/* CHUNK 2: open, release and Zero-Copy mmap */
 static int zc_open(struct inode *inode, struct file *file)
 {
-  pr_info("zc_accel: device opened by PID %d\n", current->pid);
-  return 0;
+    pr_info("zc_accel: device opened by PID %d\n", current->pid);
+    return 0;
 }
 
 static int zc_release(struct inode *inode, struct file *file)
@@ -42,37 +42,25 @@ static int zc_release(struct inode *inode, struct file *file)
 
 static int zc_mmap(struct file *filp, struct vm_area_struct *vma)
 {
-  unsigned long size = vma->vm_end - vma->vm_start;
-  unsigned long pfn = virt_to_phys(shm_virt_addr) >> PAGE_SHFT;
-  
-  if (size > ZC_ACCEL_SHM_SIZE) {
+    unsigned long size = vma->vm_end - vma->vm_start;
+    unsigned long pfn = virt_to_phys(shm_virt_addr) >> PAGE_SHIFT;
+
+    if (size > ZC_ACCEL_SHM_SIZE) {
         pr_err("zc_accel: mmap size %lu exceeds buffer size %d\n", size, ZC_ACCEL_SHM_SIZE);
         return -EINVAL;
-  }
+    }
 
-  if (remap_pfn_range(vma, vma->vm_start, pfn, size, vma->vm_page_prot)) {
-      pr_err("zc_accel: remap_pfn_range failed\n");
-      return -EAGAIN;
-  }
+    if (remap_pfn_range(vma, vma->vm_start, pfn, size, vma->vm_page_prot)) {
+        pr_err("zc_accel: remap_pfn_range failed\n");
+        return -EAGAIN;
+    }
 
-  pr_info("zc_accel: mapped %lu bytes (PFN 0x%lx) to user VMA 0x%lx\n",
-          size, pfn, vma->vm_start);
-  return 0;
+    pr_info("zc_accel: mapped %lu bytes (PFN 0x%lx) to user VMA 0x%lx\n",
+            size, pfn, vma->vm_start);
+    return 0;
 }
 
-static long zc_ioctl(struct file *filp, unsigned int cmd, unsigned long arg)
-{
-  struct zc_shm_header *hdr = (struct zc_shm_header *)shm_virt_addr;
-  uint64_t stats;
-  
-  switch (cmd) {
-  case ZC_IOC_RING_DOORBELL:
-    atomic64_inc(&doorbell_hits);
-  }
-}
-
-/* Chunk 3, The ioctl Doorbell & file_operations Table*/
-
+/* CHUNK 3: The ioctl Doorbell & file_operations Table */
 static long zc_ioctl(struct file *filp, unsigned int cmd, unsigned long arg)
 {
     struct zc_shm_header *hdr = (struct zc_shm_header *)shm_virt_addr;
@@ -114,7 +102,7 @@ static const struct file_operations zc_fops = {
     .unlocked_ioctl = zc_ioctl,
 };
 
-/* Chunk 4, Module Entry (__init) & Exit (__exit) */
+/* CHUNK 4: Module Entry (__init) & Exit (__exit) */
 static int __init zc_accel_init(void)
 {
     int ret;
